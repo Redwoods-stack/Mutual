@@ -1,0 +1,8 @@
+{
+  "name": "mutual-website",
+  "private": true,
+  "description": "Static site; this file only exists so Netlify installs the Blobs client used by the metrics feed and its nightly snapshot.",
+  "dependencies": {
+    "@netlify/blobs": "^8.2.0"
+  }
+}
