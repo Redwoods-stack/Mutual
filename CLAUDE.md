@@ -195,4 +195,4 @@ colours and type are Mutual's own.
 
 ## Daily metrics feed (Dec 2026)
 - **GET /feed/metrics** (`netlify/functions/metrics.mjs`): read-only JSON for the daily 8 AM update in Claude. The dashboard has no analytics yet, so it reports YouTube views from the public feeds: nightly snapshots (`youtube-snapshot.mjs`, 23:50 WIB, Blobs store `youtube`, `snap/<Jakarta day>`, shared code in `netlify/functions/lib/ytsnap.mjs`) of the newest 15 long videos, 15 Shorts and the 6 program playlists. Day = yesterday (or `?day=`), compared with the day before. No subscriber/channel totals without a YouTube API key.
-- Key: Netlify env `METRICS_KEY` (same value as Maple's feed; never in the repo), sent as `Authorization: Bearer`, `X-Metrics-Key` or `?key=`. `package.json` exists only for `@netlify/blobs`.
+- **Open, no key needed** (owner's choice, 8 Dec 2026; it's all public YouTube data). A key sent anyway must match `METRICS_KEY` (Netlify env, same as Maple) or it gets 401. Open answers are CDN-cached 10 min. `package.json` exists only for `@netlify/blobs`.

@@ -6,8 +6,8 @@
  * 23:50 WIB) of the latest complete Jakarta day ("day", i.e. yesterday) and the day before.
  * It changes no content, takes no input besides the key and an optional ?day=YYYY-MM-DD, and returns no credentials.
  *
- * Key: Netlify environment variable METRICS_KEY (never in the repo). Send it as
- *   Authorization: Bearer <key>   or   X-Metrics-Key: <key>   or   ?key=<key>
+ * Open (owner's choice, Dec 2026): everything here is public YouTube data, so no key is needed. A key sent anyway
+ * (Netlify env METRICS_KEY, shared with Maple's feed) must match, else 401; keyed and open answers are the same.
  */
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
@@ -19,13 +19,15 @@ const reply = (status, body) => new Response(JSON.stringify(body), { status, hea
 const short = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > (n || 70) ? s.slice(0, (n || 70) - 1) + "…" : s; };
 const pday = (p) => (p ? dayOf(new Date(p).getTime()) : "");
 
-function keyOk(req, url) {
-  const want = env("METRICS_KEY");
-  if (!want) return null;
+// "none" = no key sent, "ok" = right key, "bad" = a key that doesn't match.
+function access(req, url) {
   const auth = req.headers.get("authorization") || "";
   const got = (auth.startsWith("Bearer ") ? auth.slice(7) : "") || req.headers.get("x-metrics-key") || url.searchParams.get("key") || "";
+  if (!got) return "none";
+  const want = env("METRICS_KEY");
+  if (!want) return "bad";
   const h = (s) => crypto.createHash("sha256").update(String(s)).digest();
-  return crypto.timingSafeEqual(h(got), h(want)) && got.length > 0;
+  return crypto.timingSafeEqual(h(got), h(want)) ? "ok" : "bad";
 }
 
 // Views gained on `day`: growth of every video in both snapshots + all views of videos first published that day.
@@ -52,9 +54,8 @@ function row(s, before, day) {
 export default async (req) => {
   if (req.method !== "GET" && req.method !== "HEAD") return reply(405, { error: "GET only" });
   const url = new URL(req.url);
-  const ok = keyOk(req, url);
-  if (ok === null) return reply(503, { error: "Feed not configured (METRICS_KEY missing)." });
-  if (!ok) { await new Promise((r) => setTimeout(r, 800)); return reply(401, { error: "Wrong or missing key." }); }
+  const acc = access(req, url);
+  if (acc === "bad") { await new Promise((r) => setTimeout(r, 800)); return reply(401, { error: "Wrong key. Leave the key out; this feed is open." }); }
 
   const today = dayOf(Date.now());
   const asked = url.searchParams.get("day") || "";
@@ -88,11 +89,13 @@ export default async (req) => {
     youtube = { available: false, reason: short(e && e.message, 160) || "failed" };
   }
 
-  return reply(200, {
-    brand: "Mutual (The Mutual Golf)", generatedAt: new Date().toISOString(), timezone: "Asia/Jakarta (WIB)", day, previousDay: prev,
+  return new Response(JSON.stringify({
+    brand: "Mutual (The Mutual Golf)", access: "public", generatedAt: new Date().toISOString(), timezone: "Asia/Jakarta (WIB)", day, previousDay: prev,
     youtube,
     notTrackedYet: ["YouTube subscribers and channel totals", "Instagram", "website visits"],
-  });
+  }), { status: 200, headers: Object.assign({}, headers, acc === "ok" ? {} : {
+    "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, s-maxage=600",
+    "netlify-vary": "query, header=authorization|x-metrics-key" }) });
 };
 
 export const config = { path: "/feed/metrics" };
