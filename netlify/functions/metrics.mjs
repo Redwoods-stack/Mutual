@@ -62,6 +62,18 @@ export default async (req) => {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked < today ? asked : shift(today, -1);
   const prev = shift(day, -1);
 
+  // Public Instagram numbers for @themutualgolf, read by the Maple site (which holds the group's Instagram login) with
+  // Meta Business Discovery: followers, following, posts, per-post likes and comments. Started now, awaited below.
+  const igP = (async () => {
+    try {
+      const r = await fetch("https://themaple.media/feed/ig-public?account=themutualgolf&day=" + day, { signal: AbortSignal.timeout(6000) });
+      const j = await r.json();
+      if (!j || !j.available) return { available: false, reason: short((j && j.reason) || "HTTP " + r.status, 160) };
+      delete j.previousDay; // j.day is the day's row (followers, following, posts); the date is the feed's own 'day'
+      return j;
+    } catch (e) { return { available: false, reason: short(e && e.message, 160) || "failed" }; }
+  })();
+
   let youtube;
   try {
     const store = getStore("youtube");
@@ -91,8 +103,8 @@ export default async (req) => {
 
   return new Response(JSON.stringify({
     brand: "Mutual (The Mutual Golf)", access: "public", generatedAt: new Date().toISOString(), timezone: "Asia/Jakarta (WIB)", day, previousDay: prev,
-    youtube,
-    notTrackedYet: ["YouTube subscribers and channel totals", "Instagram", "website visits"],
+    youtube, instagram: await igP,
+    notTrackedYet: ["YouTube subscribers and channel totals", "Instagram reach, views, saves and shares (not public)", "website visits"],
   }), { status: 200, headers: Object.assign({}, headers, acc === "ok" ? {} : {
     "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, s-maxage=600",
     "netlify-vary": "query, header=authorization|x-metrics-key" }) });
